@@ -1,10 +1,12 @@
 FROM containerssh/agent AS agent
 
-FROM ubuntu:20.04
+FROM ubuntu:24.04
 
+# The image ships a default "ubuntu" user with UID 1000, which clashes with the user init.sh creates.
 RUN apt update \
     && apt install -y openssh-server \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && userdel -r ubuntu
 
 RUN mkdir -p /run/sshd
 
