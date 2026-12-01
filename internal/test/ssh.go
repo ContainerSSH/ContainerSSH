@@ -46,7 +46,7 @@ func SSH(t *testing.T) SSHHelper {
 		},
 	)
 
-	hostKey := cnt.extractFile("/etc/ssh/ssh_host_rsa_key")
+	hostKey := cnt.extractFile("/etc/ssh/ssh_host_ed25519_key")
 	signer, err := ssh.ParsePrivateKey(hostKey)
 	if err != nil {
 		t.Fatalf("failed to parse SSH host key (%v)", err)
