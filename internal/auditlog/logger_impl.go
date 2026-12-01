@@ -688,7 +688,7 @@ func (l *loggerChannel) GetStdoutProxy(stdout io.Writer) io.Writer {
 }
 
 func (l *loggerChannel) GetStderrProxy(stderr io.Writer) io.Writer {
-	if !l.c.l.intercept.Stdout {
+	if !l.c.l.intercept.Stderr {
 		return stderr
 	}
 	return &interceptingWriter{
