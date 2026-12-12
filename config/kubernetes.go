@@ -153,7 +153,7 @@ func (c KubernetesPodConfig) Validate() error {
 	if c.Metadata.Namespace == "" {
 		return wrap(newError("namespace", "no namespace specified in pod config"), "metadata")
 	}
-	if c.ConsoleContainerNumber >= len(c.Spec.Containers) {
+	if c.ConsoleContainerNumber < 0 || c.ConsoleContainerNumber >= len(c.Spec.Containers) {
 		return newError("consoleContainerNumber", "the specified container for consoles does not exist in the pod spec")
 	}
 	if !c.DisableAgent {

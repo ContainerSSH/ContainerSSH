@@ -56,9 +56,17 @@ loop:
 		retryTimer := 10 * time.Second
 		pod, lastError = k.client.CoreV1().Pods(k.pod.Namespace).Get(ctx, k.pod.Name, meta.GetOptions{})
 		if lastError == nil {
-			containerStatus := pod.Status.ContainerStatuses[k.config.Pod.ConsoleContainerNumber]
-			if containerStatus.State.Terminated != nil {
-				return containerStatus.State.Terminated.ExitCode, nil
+			// The kubelet sorts container statuses by name, so they are looked up by name, not by the
+			// container's position in the spec.
+			var name string
+			if name, lastError = consoleContainerName(k.config.Pod, pod); lastError != nil {
+				k.logger.Error(lastError)
+				return -1, lastError
+			}
+			for _, containerStatus := range pod.Status.ContainerStatuses {
+				if containerStatus.Name == name && containerStatus.State.Terminated != nil {
+					return containerStatus.State.Terminated.ExitCode, nil
+				}
 			}
 			lastError = fmt.Errorf("pod has not terminated yet")
 			k.logger.Debug(
@@ -111,6 +119,11 @@ loop:
 func (k *kubernetesPodImpl) attach(_ context.Context) (kubernetesExecution, error) {
 	k.logger.Debug(message.NewMessage(message.MKubernetesPodAttach, "attaching to pod..."))
 
+	container, err := consoleContainerName(k.config.Pod, k.pod)
+	if err != nil {
+		k.logger.Error(err)
+		return nil, err
+	}
 	req := k.restClient.Post().
 		Namespace(k.pod.Namespace).
 		Resource("pods").
@@ -118,7 +131,7 @@ func (k *kubernetesPodImpl) attach(_ context.Context) (kubernetesExecution, erro
 		SubResource("attach")
 	req.VersionedParams(
 		&core.PodAttachOptions{
-			Container: k.pod.Spec.Containers[k.config.Pod.ConsoleContainerNumber].Name,
+			Container: container,
 			Stdin:     true,
 			Stdout:    true,
 			Stderr:    !*k.tty,
@@ -191,6 +204,11 @@ func (k *kubernetesPodImpl) createExecLocked(
 		program = append(newProgram, program...)
 	}
 
+	container, err := consoleContainerName(k.config.Pod, k.pod)
+	if err != nil {
+		k.logger.Error(err)
+		return nil, err
+	}
 	req := k.restClient.Post().
 		Resource("pods").
 		Name(k.pod.Name).
@@ -198,7 +216,7 @@ func (k *kubernetesPodImpl) createExecLocked(
 		SubResource("exec")
 	req.VersionedParams(
 		&core.PodExecOptions{
-			Container: k.pod.Spec.Containers[k.config.Pod.ConsoleContainerNumber].Name,
+			Container: container,
 			Command:   program,
 			Stdin:     true,
 			Stdout:    true,

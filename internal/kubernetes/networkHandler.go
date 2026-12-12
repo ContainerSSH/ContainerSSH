@@ -69,8 +69,6 @@ func (n *networkHandler) OnHandshakeSuccess(meta metadata.ConnectionAuthenticate
 		n.mutex.Unlock()
 	}()
 
-	spec := n.config.Pod.Spec
-
 	env := map[string]string{}
 	for k, v := range meta.GetEnvironment() {
 		env[k] = v.Value
@@ -81,7 +79,6 @@ func (n *networkHandler) OnHandshakeSuccess(meta metadata.ConnectionAuthenticate
 		}
 	}
 
-	spec.Containers[n.config.Pod.ConsoleContainerNumber].Command = n.config.Pod.IdleCommand
 	var r *regexp.Regexp
 	var err error
 	r, err = regexp.Compile(`[^[:alnum:]|\.]`)
