@@ -103,7 +103,14 @@ type KubernetesPodConfig struct {
 	Spec v1.PodSpec `json:"spec,omitempty" yaml:"spec" comment:"Pod specification to launch" default:"{\"containers\":[{\"name\":\"shell\",\"image\":\"containerssh/containerssh-guest-image\"}]}"`
 
 	// ConsoleContainerNumber specifies the container to attach the running process to. Defaults to 0.
+	// ConsoleContainerName takes precedence if it is set.
 	ConsoleContainerNumber int `json:"consoleContainerNumber,omitempty" yaml:"consoleContainerNumber" comment:"Which container to attach the SSH connection to" default:"0"`
+
+	// ConsoleContainerName specifies the container to attach the running process to by its name. If set, it takes
+	// precedence over ConsoleContainerNumber. In persistent mode it is looked up in the existing pod, whose order of
+	// containers ContainerSSH does not control: a mutating admission webhook, for example a service mesh injecting
+	// its proxy, may insert a container in front of the others.
+	ConsoleContainerName string `json:"consoleContainerName,omitempty" yaml:"consoleContainerName" comment:"Name of the container to attach the SSH connection to, takes precedence over consoleContainerNumber"`
 
 	// IdleCommand contains the command to run as the first process in the container. Other commands are executed using the "exec" method.
 	IdleCommand []string `json:"idleCommand,omitempty" yaml:"idleCommand" comment:"Run this command to wait for container exit" default:"[\"/usr/bin/containerssh-agent\", \"wait-signal\", \"--signal\", \"INT\", \"--signal\", \"TERM\"]"`
@@ -153,7 +160,19 @@ func (c KubernetesPodConfig) Validate() error {
 	if c.Metadata.Namespace == "" {
 		return wrap(newError("namespace", "no namespace specified in pod config"), "metadata")
 	}
-	if c.ConsoleContainerNumber < 0 || c.ConsoleContainerNumber >= len(c.Spec.Containers) {
+	if c.ConsoleContainerName != "" {
+		// In persistent mode without createMissingPods the pod spec is not used to create pods, and the container is
+		// looked up in the existing pod instead.
+		if c.Mode != KubernetesExecutionModePersistent || c.CreateMissingPods {
+			found := false
+			for _, container := range c.Spec.Containers {
+				found = found || container.Name == c.ConsoleContainerName
+			}
+			if !found {
+				return newError("consoleContainerName", "the specified container for consoles does not exist in the pod spec")
+			}
+		}
+	} else if c.ConsoleContainerNumber < 0 || c.ConsoleContainerNumber >= len(c.Spec.Containers) {
 		return newError("consoleContainerNumber", "the specified container for consoles does not exist in the pod spec")
 	}
 	if !c.DisableAgent {

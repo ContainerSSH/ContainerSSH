@@ -124,7 +124,7 @@ const MKubernetesAgentLog = "KUBERNETES_AGENT_LOG"
 // EKubernetesPodNotFound indicates that the ContainerSSH Kubernetes backend could not find the pod with the given name
 const EKubernetesPodNotFound = "KUBERNETES_POD_NOT_FOUND"
 
-// EKubernetesConsoleContainerNotFound indicates that the pod has no container to attach the SSH connection to: it has
-// fewer containers than consoleContainerNumber requires. In persistent mode this is checked against the existing pod,
-// whose containers may differ from the configured pod spec.
+// EKubernetesConsoleContainerNotFound indicates that the pod has no container to attach the SSH connection to: no
+// container named consoleContainerName, or fewer containers than consoleContainerNumber requires. In persistent mode
+// this is checked against the existing pod, whose containers may differ from the configured pod spec.
 const EKubernetesConsoleContainerNotFound = "KUBERNETES_CONSOLE_CONTAINER_NOT_FOUND"

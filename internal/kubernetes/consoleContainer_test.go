@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,36 @@ func consoleTestContainer(name string) core.Container {
 		Name:    name,
 		Image:   consoleTestImage,
 		Command: []string{"/bin/sh", "-c", fmt.Sprintf("echo %s > /tmp/name && exec sleep 3600", name)},
+	}
+}
+
+// TestPersistentConsoleContainerName runs a command over SSH in persistent mode against an existing pod whose first
+// container is a sidecar, as a mutating admission webhook may leave it, with the console container chosen by name.
+func TestPersistentConsoleContainerName(t *testing.T) {
+	podName := createConsoleTestPod(t, consoleTestContainer("sidecar"), consoleTestContainer("shell"))
+
+	cfg := consolePersistentConfig(t, podName)
+	cfg.Pod.ConsoleContainerName = "shell"
+	out, err := runOverSSH(t, cfg, "cat /tmp/name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(out) != "shell" {
+		t.Fatalf("expected the command to run in container shell, it ran in %q", strings.TrimSpace(out))
+	}
+}
+
+// TestPersistentConsoleContainerNameMissing uses a consoleContainerName that the existing pod does not have.
+func TestPersistentConsoleContainerNameMissing(t *testing.T) {
+	podName := createConsoleTestPod(t, consoleTestContainer("sidecar"))
+
+	cfg := consolePersistentConfig(t, podName)
+	cfg.Pod.ConsoleContainerName = "shell"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("the configuration should pass validation: %v", err)
+	}
+	if _, err := runOverSSH(t, cfg, "cat /tmp/name"); err == nil {
+		t.Fatalf("expected an error, the pod has no container named shell")
 	}
 }
 
