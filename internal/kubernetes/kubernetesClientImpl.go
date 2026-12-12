@@ -179,14 +179,18 @@ func (k *kubernetesClientImpl) getPodConfig(
 		return containerSSHConfig.KubernetesPodConfig{}, err
 	}
 
+	console, err := consoleContainerIndex(podConfig, podConfig.Spec.Containers)
+	if err != nil {
+		return containerSSHConfig.KubernetesPodConfig{}, err
+	}
 	if podConfig.Mode == containerSSHConfig.KubernetesExecutionModeSession {
 		if tty != nil {
-			podConfig.Spec.Containers[k.config.Pod.ConsoleContainerNumber].TTY = *tty
+			podConfig.Spec.Containers[console].TTY = *tty
 		}
-		podConfig.Spec.Containers[k.config.Pod.ConsoleContainerNumber].Stdin = true
-		podConfig.Spec.Containers[k.config.Pod.ConsoleContainerNumber].StdinOnce = true
+		podConfig.Spec.Containers[console].Stdin = true
+		podConfig.Spec.Containers[console].StdinOnce = true
 		if !podConfig.DisableAgent {
-			podConfig.Spec.Containers[k.config.Pod.ConsoleContainerNumber].Command = append(
+			podConfig.Spec.Containers[console].Command = append(
 				[]string{
 					podConfig.AgentPath,
 					"console",
@@ -197,13 +201,13 @@ func (k *kubernetesClientImpl) getPodConfig(
 				cmd...,
 			)
 		} else {
-			podConfig.Spec.Containers[k.config.Pod.ConsoleContainerNumber].Command = cmd
+			podConfig.Spec.Containers[console].Command = cmd
 		}
 		if podConfig.Spec.RestartPolicy == "" {
 			podConfig.Spec.RestartPolicy = core.RestartPolicyNever
 		}
 	} else {
-		podConfig.Spec.Containers[k.config.Pod.ConsoleContainerNumber].Command = k.config.Pod.IdleCommand
+		podConfig.Spec.Containers[console].Command = k.config.Pod.IdleCommand
 	}
 
 	k.addLabelsToPodConfig(&podConfig, labels)
