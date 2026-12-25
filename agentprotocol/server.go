@@ -168,6 +168,7 @@ type ForwardCtx struct {
 	toBackend         io.Writer
 	logger            log.Logger
 	connectionChannel chan *Connection
+	stopMu            sync.Mutex
 	stopped           bool
 
 	connectionId uint64
@@ -352,7 +353,7 @@ func (c *ForwardCtx) handleNewConnection(packet *Packet) {
 	c.waitGroup.Add(1)
 	c.connMapMu.Unlock()
 
-	if c.stopped {
+	if c.isStopped() {
 		c.logger.Warning("Client tried opening a connection after stopping")
 		_ = connection.Reject()
 		return
@@ -385,10 +386,7 @@ func (c *ForwardCtx) handleBackend() {
 		case PACKET_NEW_CONNECTION:
 			c.handleNewConnection(&packet)
 		case PACKET_NO_MORE_CONNECTIONS:
-			if !c.stopped {
-				c.stopped = true
-				close(c.connectionChannel)
-			}
+			c.stop()
 		default:
 			c.logger.Warning(
 				message.NewMessage(
@@ -683,9 +681,35 @@ func (c *ForwardCtx) StartReverseForwardClientUnix(path string, singleConnection
 	return c.startReverseForwardingClient(setupPacket)
 }
 
+// stop marks the context as stopped and closes the connection channel once.
+func (c *ForwardCtx) stop() {
+	c.stopMu.Lock()
+	defer c.stopMu.Unlock()
+	if !c.stopped {
+		c.stopped = true
+		close(c.connectionChannel)
+	}
+}
+
+func (c *ForwardCtx) isStopped() bool {
+	c.stopMu.Lock()
+	defer c.stopMu.Unlock()
+	return c.stopped
+}
+
+// connections returns a snapshot of the open connections.
+func (c *ForwardCtx) connections() []*Connection {
+	c.connMapMu.RLock()
+	defer c.connMapMu.RUnlock()
+	conns := make([]*Connection, 0, len(c.connMap))
+	for _, conn := range c.connMap {
+		conns = append(conns, conn)
+	}
+	return conns
+}
+
 func (c *ForwardCtx) NoMoreConnections() error {
-	c.stopped = true
-	close(c.connectionChannel)
+	c.stop()
 	return c.writePacket(
 		&Packet{
 			Type: PACKET_NO_MORE_CONNECTIONS,
@@ -698,10 +722,10 @@ func (c *ForwardCtx) WaitFinish() {
 }
 
 func (c *ForwardCtx) Kill() {
-	if !c.stopped {
+	if !c.isStopped() {
 		_ = c.NoMoreConnections()
 	}
-	for _, conn := range c.connMap {
+	for _, conn := range c.connections() {
 		_ = conn.Close()
 	}
 	t := make(chan struct{})
@@ -709,7 +733,7 @@ func (c *ForwardCtx) Kill() {
 		select {
 		case <-t:
 		case <-time.After(5 * time.Second):
-			for _, conn := range c.connMap {
+			for _, conn := range c.connections() {
 				_ = conn.CloseImm()
 			}
 		}
