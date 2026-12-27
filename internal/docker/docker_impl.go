@@ -521,6 +521,7 @@ func (d *dockerV20Container) createExec(
 ) (dockerExecution, error) {
 	d.lock.Lock()
 	if d.shuttingDown {
+		d.lock.Unlock()
 		return nil, message.UserMessage(
 			message.EDockerShuttingDown,
 			"Server is shutting down",
@@ -727,6 +728,7 @@ func (d *dockerV20Exec) signal(ctx context.Context, sig string) error {
 		return d.sendSignalToContainer(ctx, sig)
 	}
 	if d.container.shutdown {
+		d.lock.Unlock()
 		err := message.UserMessage(
 			message.EDockerFailedExecSignal,
 			"Cannot send signal to process.",
