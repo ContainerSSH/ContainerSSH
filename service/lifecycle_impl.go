@@ -51,9 +51,11 @@ func (l *lifecycle) State() State {
 func (l *lifecycle) Wait() error {
 	l.mutex.Lock()
 	if l.state == StateCrashed {
+		l.mutex.Unlock()
 		return l.lastError
 	}
 	if l.state == StateStopped {
+		l.mutex.Unlock()
 		return nil
 	}
 	waitContext := l.waitContext
