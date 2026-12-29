@@ -20,6 +20,8 @@ func New(cfg config.GeoIPConfig) (geoipprovider.LookupProvider, error) {
 		return dummy.New(), nil
 	case config.GeoIPMaxMindProvider:
 		return oschwald.New(cfg.GeoIP2File)
+	case config.GeoIPIP2LocationProvider:
+		return oschwald.New(cfg.IP2LocationFile)
 	default:
 		return nil, fmt.Errorf("invalid provider: %s", cfg.Provider)
 	}
