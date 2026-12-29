@@ -40,15 +40,15 @@ func TestIP2Location(t *testing.T) {
 		t.Skipf("failed to get current working directory, skipping test (%v)", err)
 		return
 	}
-	geoIpFile := path.Join(dir, "data", "test-data", "GeoIP2-Country-Test.mmdb")
-	if _, err := os.Stat(geoIpFile); err != nil {
+	geoIPFile := path.Join(dir, "data", "test-data", "GeoIP2-Country-Test.mmdb")
+	if _, err := os.Stat(geoIPFile); err != nil {
 		t.Skipf("mmdb test file doesn't exist, skipping test (%v)", err)
 		return
 	}
 	provider, err := geoip.New(
 		config.GeoIPConfig{
 			Provider:        "ip2location",
-			IP2LocationFile: geoIpFile,
+			IP2LocationFile: geoIPFile,
 		},
 	)
 	assert.Nil(t, err, "failed to create GeoIP lookup")
